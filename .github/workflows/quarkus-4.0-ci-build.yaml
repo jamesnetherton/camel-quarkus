@@ -104,7 +104,8 @@ jobs:
       - name: Persist Maven Repo
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: maven-repo
+          # Upload the tarball as-is. Zipping it breaks extraction in download-artifact
+          archive: false
           path: ${{ runner.temp }}/maven-repo.tar.zst
           retention-days: 1
       - name: Save Maven Cache
@@ -154,7 +155,19 @@ jobs:
         uses: ./.github/actions/setup-maven-cache
         with:
           cache-key: ${{ needs.initial-mvn-install.outputs.cache-key }}
-          download-maven-repo: 'true'
+      - name: Download Maven Repo
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: maven-repo.tar.zst
+          path: ..
+          skip-decompress: true
+      - name: Extract Maven Repo
+        shell: bash
+        run: |
+          df -h /
+          tar -I 'zstd -d' -xf ../maven-repo.tar.zst -C ~
+          rm -f ../maven-repo.tar.zst
+          df -h /
       - name: Integration Tests
         run: |
           for MODULE in $(yq -M -N e ".${{ matrix.category }}" tooling/scripts/test-categories.yaml | grep -vE '^\s*#' | cut -f2 -d' '); do
@@ -226,7 +239,19 @@ jobs:
         uses: ./.github/actions/setup-maven-cache
         with:
           cache-key: ${{ needs.initial-mvn-install.outputs.cache-key }}
-          download-maven-repo: 'true'
+      - name: Download Maven Repo
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: maven-repo.tar.zst
+          path: ..
+          skip-decompress: true
+      - name: Extract Maven Repo
+        shell: bash
+        run: |
+          df -h /
+          tar -I 'zstd -d' -xf ../maven-repo.tar.zst -C ~
+          rm -f ../maven-repo.tar.zst
+          df -h /
       - name: cd extensions-core && mvn test
         run: |
           cd extensions-core
@@ -311,7 +336,19 @@ jobs:
         uses: ./.github/actions/setup-maven-cache
         with:
           cache-key: ${{ needs.initial-mvn-install.outputs.cache-key }}
-          download-maven-repo: 'true'
+      - name: Download Maven Repo
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: maven-repo.tar.zst
+          path: ..
+          skip-decompress: true
+      - name: Extract Maven Repo
+        shell: bash
+        run: |
+          df -h /
+          tar -I 'zstd -d' -xf ../maven-repo.tar.zst -C ~
+          rm -f ../maven-repo.tar.zst
+          df -h /
       - name: cd integration-tests-jvm && mvn clean test
         run: |
           cd integration-tests-jvm
@@ -354,7 +391,19 @@ jobs:
         uses: ./.github/actions/setup-maven-cache
         with:
           cache-key: ${{ needs.initial-mvn-install.outputs.cache-key }}
-          download-maven-repo: 'true'
+      - name: Download Maven Repo
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: maven-repo.tar.zst
+          path: ..
+          skip-decompress: true
+      - name: Extract Maven Repo
+        shell: bash
+        run: |
+          df -h /
+          tar -I 'zstd -d' -xf ../maven-repo.tar.zst -C ~
+          rm -f ../maven-repo.tar.zst
+          df -h /
       - name: cd integration-tests && mvn clean verify
         shell: bash
         run: |
@@ -392,7 +441,19 @@ jobs:
         uses: ./.github/actions/setup-maven-cache
         with:
           cache-key: ${{ needs.initial-mvn-install.outputs.cache-key }}
-          download-maven-repo: 'true'
+      - name: Download Maven Repo
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: maven-repo.tar.zst
+          path: ..
+          skip-decompress: true
+      - name: Extract Maven Repo
+        shell: bash
+        run: |
+          df -h /
+          tar -I 'zstd -d' -xf ../maven-repo.tar.zst -C ~
+          rm -f ../maven-repo.tar.zst
+          df -h /
       - name: set CQ_VERSION
         run: echo "CQ_VERSION=$(./mvnw help:evaluate -Dexpression=project.version -q -DforceStdout -N)" >> $GITHUB_ENV
       - name: clone and verify examples
