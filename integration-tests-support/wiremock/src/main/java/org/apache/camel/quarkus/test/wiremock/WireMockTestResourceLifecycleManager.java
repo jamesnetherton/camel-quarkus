@@ -35,7 +35,8 @@ import com.github.tomakehurst.wiremock.recording.SnapshotRecordResult;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import org.apache.camel.quarkus.test.AvailablePortFinder;
-import org.apache.camel.quarkus.test.mock.backend.MockBackendUtils;
+import org.apache.camel.quarkus.test.backend.TestBackends;
+import org.apache.camel.quarkus.test.backend.TestBackends.Backend;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.jboss.logging.Logger;
 
@@ -46,6 +47,8 @@ public abstract class WireMockTestResourceLifecycleManager implements QuarkusTes
 
     protected static final Logger LOG = Logger.getLogger(WireMockTestResourceLifecycleManager.class);
     protected WireMockServer server;
+    private Backend backend;
+    private boolean selectingBackend;
 
     /**
      * Starts the {@link WireMockServer} and configures request / response recording if it has been enabled
@@ -54,7 +57,12 @@ public abstract class WireMockTestResourceLifecycleManager implements QuarkusTes
     public Map<String, String> start() {
         Map<String, String> properties = new HashMap<>();
 
-        if (isMockingEnabled() || isRecordingEnabled()) {
+        Backend selected = backend();
+        if (isRecordingEnabled()) {
+            TestBackends.record(getServiceName(), Backend.REAL, "recorded through WireMock");
+        }
+
+        if (selected == Backend.MOCK || isRecordingEnabled()) {
             server = createServer();
             server.start();
 
@@ -85,8 +93,6 @@ public abstract class WireMockTestResourceLifecycleManager implements QuarkusTes
             if (server.getOptions().httpsSettings().enabled()) {
                 properties.put("wiremock.url.ssl", "https://localhost:" + server.httpsPort());
             }
-        } else {
-            MockBackendUtils.logRealBackendUsed();
         }
 
         return properties;
@@ -145,7 +151,7 @@ public abstract class WireMockTestResourceLifecycleManager implements QuarkusTes
      */
     @Override
     public void inject(Object testInstance) {
-        if (isMockingEnabled() || isRecordingEnabled()) {
+        if (backend() == Backend.MOCK || isRecordingEnabled()) {
             Class<?> testClass = testInstance.getClass();
             while (testClass != Object.class) {
                 for (Field field : testClass.getDeclaredFields()) {
@@ -218,9 +224,50 @@ public abstract class WireMockTestResourceLifecycleManager implements QuarkusTes
     protected abstract String getRecordTargetBaseUrl();
 
     /**
-     * Conditions under which the {@link WireMockServer} should be started.
+     * Selects the backend once, through {@link TestBackends}. Override this in new resources, e.g.
+     * {@code return TestBackends.select(getServiceName(), "WireMock", "FOO_API_KEY");}
+     * <p>
+     * The default adapts resources that still override {@link #isMockingEnabled()}.
      */
-    protected abstract boolean isMockingEnabled();
+    protected Backend selectBackend() {
+        if (selectingBackend) {
+            throw new IllegalStateException(getClass().getName() + " must override selectBackend()");
+        }
+        selectingBackend = true;
+        try {
+            return TestBackends.record(getServiceName(), isMockingEnabled() ? Backend.MOCK : Backend.REAL,
+                    isMockingEnabled() ? "WireMock" : null);
+        } finally {
+            selectingBackend = false;
+        }
+    }
+
+    /**
+     * @return the backend selected by {@link #selectBackend()}
+     */
+    protected final Backend backend() {
+        if (backend == null) {
+            backend = selectBackend();
+        }
+        return backend;
+    }
+
+    /**
+     * Whether the {@link WireMockServer} serves requests instead of the real service.
+     *
+     * @deprecated override {@link #selectBackend()} instead
+     */
+    @Deprecated
+    protected boolean isMockingEnabled() {
+        return backend() == Backend.MOCK;
+    }
+
+    /**
+     * The name used for this resource in the backend summary.
+     */
+    protected String getServiceName() {
+        return getClass().getSimpleName().replaceFirst("(Wiremock|WireMock)?TestResource$", "");
+    }
 
     /**
      * Customizes the {@link WireMockConfiguration} that will be used to create the next {@Link WireMockServer}.
@@ -259,13 +306,11 @@ public abstract class WireMockTestResourceLifecycleManager implements QuarkusTes
     }
 
     /**
-     * Creates and starts a {@link WireMockServer} on a random port. {@link MockBackendUtils} triggers the log
-     * message that signifies mocking is in use.
+     * Creates a {@link WireMockServer} on a random port.
      */
     private WireMockServer createServer() {
         LOG.info("Starting WireMockServer");
 
-        MockBackendUtils.startMockBackend(true);
         WireMockConfiguration configuration = options().port(AvailablePortFinder.getNextAvailable());
         customizeWiremockConfiguration(configuration);
 

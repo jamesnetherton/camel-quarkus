@@ -20,23 +20,21 @@ import java.util.Map;
 
 import io.restassured.RestAssured;
 import io.restassured.path.json.JsonPath;
-import org.apache.camel.quarkus.test.mock.backend.MockBackendUtils;
+import org.apache.camel.quarkus.test.backend.TestBackends;
+import org.apache.camel.quarkus.test.backend.TestBackends.Backend;
 import org.apache.camel.quarkus.test.wiremock.WireMockTestResourceLifecycleManager;
 
 public abstract class XchangeTestResourceBase extends WireMockTestResourceLifecycleManager {
-    private boolean mockingEnabled = true;
-
-    XchangeTestResourceBase() {
-        if (!MockBackendUtils.startMockBackend(false)) {
-            LOG.infof("Checking the status of the %s API", getCryptoExchangeName());
-            if (isCryptoApiAccessible()) {
-                LOG.infof("Real backend will be used for %s", getCryptoExchangeName());
-                this.mockingEnabled = false;
-            } else {
-                LOG.warnf("Falling back to mock backend for %s as %s is not accessible", getCryptoExchangeName(),
-                        getRecordTargetBaseUrl());
-            }
+    @Override
+    protected Backend selectBackend() {
+        String service = "xchange-" + getCryptoExchangeName();
+        if (TestBackends.mockBackendAllowed()) {
+            return TestBackends.record(service, Backend.MOCK, "WireMock");
         }
+        if (isCryptoApiAccessible()) {
+            return TestBackends.record(service, Backend.REAL, null);
+        }
+        return TestBackends.record(service, Backend.MOCK, "WireMock, " + getRecordTargetBaseUrl() + " is not accessible");
     }
 
     @Override
@@ -47,11 +45,6 @@ public abstract class XchangeTestResourceBase extends WireMockTestResourceLifecy
             options.put(getWireMockUrlProperty(), wireMockUrl);
         }
         return options;
-    }
-
-    @Override
-    protected boolean isMockingEnabled() {
-        return mockingEnabled;
     }
 
     String getWireMockUrlProperty() {

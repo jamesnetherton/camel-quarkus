@@ -16,6 +16,8 @@
  */
 package org.apache.camel.quarkus.component.language.it;
 
+import org.apache.camel.quarkus.test.backend.TestBackends;
+import org.apache.camel.quarkus.test.backend.TestBackends.Backend;
 import org.apache.camel.quarkus.test.wiremock.WireMockTestResourceLifecycleManager;
 
 public class LanguageTestResource extends WireMockTestResourceLifecycleManager {
@@ -27,7 +29,7 @@ public class LanguageTestResource extends WireMockTestResourceLifecycleManager {
     }
 
     @Override
-    protected boolean isMockingEnabled() {
-        return true;
+    protected Backend selectBackend() {
+        return TestBackends.mockOnly("language", "WireMock");
     }
 }

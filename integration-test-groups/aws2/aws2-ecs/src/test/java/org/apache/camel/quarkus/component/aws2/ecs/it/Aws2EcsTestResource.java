@@ -18,7 +18,8 @@ package org.apache.camel.quarkus.component.aws2.ecs.it;
 
 import java.util.Map;
 
-import org.apache.camel.quarkus.test.mock.backend.MockBackendUtils;
+import org.apache.camel.quarkus.test.backend.TestBackends;
+import org.apache.camel.quarkus.test.backend.TestBackends.Backend;
 import org.apache.camel.quarkus.test.wiremock.WireMockTestResourceLifecycleManager;
 
 public class Aws2EcsTestResource extends WireMockTestResourceLifecycleManager {
@@ -31,7 +32,7 @@ public class Aws2EcsTestResource extends WireMockTestResourceLifecycleManager {
     public Map<String, String> start() {
         Map<String, String> properties = super.start();
 
-        if (isMockingEnabled()) {
+        if (backend() == Backend.MOCK) {
             String wiremockUrl = properties.get("wiremock.url");
             properties.put("camel.component.aws2-ecs.uri-endpoint-override", wiremockUrl);
             properties.put("camel.component.aws2-ecs.override-endpoint", "true");
@@ -53,7 +54,7 @@ public class Aws2EcsTestResource extends WireMockTestResourceLifecycleManager {
     }
 
     @Override
-    protected boolean isMockingEnabled() {
-        return MockBackendUtils.startMockBackend();
+    protected Backend selectBackend() {
+        return TestBackends.select("aws2-ecs", "WireMock", ECS_ACCESS_KEY, ECS_SECRET_KEY);
     }
 }

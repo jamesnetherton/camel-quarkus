@@ -21,16 +21,14 @@ import java.util.Collections;
 import java.util.Map;
 
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
-import org.apache.camel.quarkus.test.mock.backend.MockBackendUtils;
-import org.eclipse.microprofile.config.Config;
+import org.apache.camel.quarkus.test.backend.TestBackends;
+import org.apache.camel.quarkus.test.backend.TestBackends.Backend;
 import org.eclipse.microprofile.config.ConfigProvider;
-import org.jboss.logging.Logger;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.weaviate.WeaviateContainer;
 
 public class WeaviateTestResource implements QuarkusTestResourceLifecycleManager {
 
-    private static final Logger LOG = Logger.getLogger(WeaviateTestResource.class);
     private static final int GRPC_PORT = 50051;
 
     private static final DockerImageName WEAVIATE_IMAGE = DockerImageName
@@ -44,15 +42,12 @@ public class WeaviateTestResource implements QuarkusTestResourceLifecycleManager
 
     @Override
     public Map<String, String> start() {
-        if (isRealBackendEnabled()) {
-            MockBackendUtils.logRealBackendUsed();
+        Backend backend = TestBackends.select("weaviate", "Weaviate container",
+                WeaviateResource.WEAVIATE_API_KEY_ENV, WeaviateResource.WEAVIATE_HOST_ENV);
+        if (backend == Backend.REAL) {
             return Collections.emptyMap();
         }
 
-        if (!MockBackendUtils.startMockBackend()) {
-            LOG.warnf("Mock backend is disabled but %s and/or %s are not set, falling back to the Weaviate container",
-                    WeaviateResource.WEAVIATE_API_KEY_ENV, WeaviateResource.WEAVIATE_HOST_ENV);
-        }
         container.start();
 
         return Map.of(
@@ -66,16 +61,5 @@ public class WeaviateTestResource implements QuarkusTestResourceLifecycleManager
         if (container.isRunning()) {
             container.stop();
         }
-    }
-
-    /**
-     * The real backend is used only when the mock backend is disabled and the real API credentials are provided.
-     * Otherwise, the test falls back to the mock backend (container).
-     */
-    private static boolean isRealBackendEnabled() {
-        Config config = ConfigProvider.getConfig();
-        return !MockBackendUtils.startMockBackend()
-                && config.getOptionalValue(WeaviateResource.WEAVIATE_API_KEY_ENV, String.class).isPresent()
-                && config.getOptionalValue(WeaviateResource.WEAVIATE_HOST_ENV, String.class).isPresent();
     }
 }
