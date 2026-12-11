@@ -74,6 +74,19 @@ class TikaTest {
     }
 
     @Test
+    public void testPdfWithConfigFile() throws Exception {
+        try (InputStream pdf = TikaTest.class.getResourceAsStream("/assets/quarkus.pdf")) {
+            RestAssured.given()
+                    .contentType(ContentType.BINARY)
+                    .body(pdf.readAllBytes())
+                    .post("/tika/parseWithConfigFile")
+                    .then()
+                    .statusCode(200)
+                    .body(containsStringIgnoringCase("Hello Quarkus"));
+        }
+    }
+
+    @Test
     public void testPdfWithIdentityHFont() throws Exception {
         // PDType0Font embeds the font with the Identity-H encoding, a predefined CMap which FontBox loads by name
         try (PDDocument doc = new PDDocument();

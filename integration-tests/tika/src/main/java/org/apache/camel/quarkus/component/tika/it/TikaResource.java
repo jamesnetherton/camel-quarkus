@@ -17,6 +17,7 @@
 package org.apache.camel.quarkus.component.tika.it;
 
 import java.net.URI;
+import java.nio.file.Files;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -49,6 +50,31 @@ public class TikaResource {
                 .header("Parsed-Content-Type", response.getMessage().getHeader(Exchange.CONTENT_TYPE))
                 .entity(response.getMessage().getBody(String.class))
                 .build();
+    }
+
+    @Path("/parseWithConfigFile")
+    @POST
+    @Consumes(MediaType.APPLICATION_OCTET_STREAM)
+    @Produces(MediaType.TEXT_PLAIN)
+    public String parseWithConfigFile(byte[] message) throws Exception {
+        java.nio.file.Path config = Files.createTempFile("tika-config", ".json");
+        try {
+            Files.writeString(config, """
+                    {
+                      "parsers": [
+                        { "pdf-parser": {} }
+                      ]
+                    }
+                    """);
+            final Exchange response = producerTemplate.request("tika:parse?tikaConfigFile=" + config,
+                    exchange -> exchange.getMessage().setBody(message));
+            if (response.getException() != null) {
+                throw response.getException();
+            }
+            return response.getMessage().getBody(String.class);
+        } finally {
+            Files.deleteIfExists(config);
+        }
     }
 
     @Path("/detect")
