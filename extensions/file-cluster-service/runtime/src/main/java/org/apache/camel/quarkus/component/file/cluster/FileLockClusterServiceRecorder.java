@@ -22,16 +22,39 @@ import io.quarkus.runtime.RuntimeValue;
 import io.quarkus.runtime.annotations.Recorder;
 import org.apache.camel.catalog.impl.TimePatternConverter;
 import org.apache.camel.component.file.cluster.FileLockClusterService;
+import org.apache.camel.spi.CamelContextCustomizer;
+import org.jboss.logging.Logger;
 
 @Recorder
 public class FileLockClusterServiceRecorder {
+    private static final Logger LOG = Logger.getLogger(FileLockClusterServiceRecorder.class);
     private final RuntimeValue<FileLockClusterServiceRuntimeConfig> config;
 
     public FileLockClusterServiceRecorder(RuntimeValue<FileLockClusterServiceRuntimeConfig> config) {
         this.config = config;
     }
 
-    public RuntimeValue<FileLockClusterService> createFileLockClusterService() {
+    public RuntimeValue<CamelContextCustomizer> createFileLockClusterServiceCustomizer() {
+        return new RuntimeValue<>(camelContext -> {
+            boolean present = camelContext.getCamelContextExtension()
+                    .getServices()
+                    .stream()
+                    .anyMatch(FileLockClusterService.class::isInstance);
+            if (present) {
+                // Configured by camel.cluster.file.* or provided as a bean
+                LOG.debugf("A %s is already configured, quarkus.camel.cluster.file.* options are ignored",
+                        FileLockClusterService.class.getSimpleName());
+                return;
+            }
+            try {
+                camelContext.addService(createFileLockClusterService());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    FileLockClusterService createFileLockClusterService() {
         FileLockClusterService flcs = new FileLockClusterService();
         FileLockClusterServiceRuntimeConfig config = this.config.getValue();
 
@@ -51,6 +74,6 @@ public class FileLockClusterServiceRecorder {
         });
         config.attributes().forEach(flcs::setAttribute);
 
-        return new RuntimeValue<>(flcs);
+        return flcs;
     }
 }

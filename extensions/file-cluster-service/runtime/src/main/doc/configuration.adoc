@@ -23,3 +23,6 @@ It means that, at a given time, only a single timer will generate exchanges acro
 In other words, messages will be logged every 100ms on a single JVM at a time.
 
 The file cluster service could further be tuned by tweaking `quarkus.camel.cluster.file.*` properties.
+
+The service can also be configured with the Camel `camel.cluster.file.*` properties.
+In that case, the `quarkus.camel.cluster.file.*` properties are ignored.
