@@ -23,6 +23,7 @@ import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceDirectoryB
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
 import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDParentTreeValue;
+import org.apache.pdfbox.pdmodel.encryption.PublicKeySecurityHandler;
 import org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler;
 
 class PdfProcessor {
@@ -65,6 +66,8 @@ class PdfProcessor {
     void registerForReflection(BuildProducer<ReflectiveClassBuildItem> reflectionClass) {
         reflectionClass
                 .produce(ReflectiveClassBuildItem.builder(StandardSecurityHandler.class).constructors().methods().build());
+        // SecurityHandlerFactory instantiates the handler for the "Adobe.PubSec" filter reflectively
+        reflectionClass.produce(ReflectiveClassBuildItem.builder(PublicKeySecurityHandler.class).constructors().build());
         reflectionClass.produce(ReflectiveClassBuildItem.builder(PDParentTreeValue.class).constructors().methods().build());
     }
 }
