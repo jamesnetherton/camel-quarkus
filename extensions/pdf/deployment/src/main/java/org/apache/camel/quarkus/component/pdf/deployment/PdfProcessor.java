@@ -18,10 +18,13 @@ package org.apache.camel.quarkus.component.pdf.deployment;
 
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
+import io.quarkus.deployment.annotations.ExecutionTime;
+import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceDirectoryBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
+import org.apache.camel.quarkus.component.pdf.PdfRecorder;
 import org.apache.pdfbox.pdmodel.documentinterchange.logicalstructure.PDParentTreeValue;
 import org.apache.pdfbox.pdmodel.encryption.PublicKeySecurityHandler;
 import org.apache.pdfbox.pdmodel.encryption.StandardSecurityHandler;
@@ -69,5 +72,11 @@ class PdfProcessor {
         // SecurityHandlerFactory instantiates the handler for the "Adobe.PubSec" filter reflectively
         reflectionClass.produce(ReflectiveClassBuildItem.builder(PublicKeySecurityHandler.class).constructors().build());
         reflectionClass.produce(ReflectiveClassBuildItem.builder(PDParentTreeValue.class).constructors().methods().build());
+    }
+
+    @BuildStep
+    @Record(ExecutionTime.STATIC_INIT)
+    void configureSecurityProvider(PdfRecorder recorder) {
+        recorder.configureSecurityProvider();
     }
 }
